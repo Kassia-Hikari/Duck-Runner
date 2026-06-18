@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Duck Runner</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #80ef80;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            background-color: #80ef80;
+            border: 2px solid #333;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<!-- tamanho da tela -->
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const duckImg = new Image();
+    duckImg.src = 'pato.png'; 
+    const serverImg = new Image();
+    serverImg.src = 'servidor.png';
+    const pcImg = new Image();
+    pcImg.src = 'pc.png'; 
+
+//   velocidade dos treco na tela 
+    let baseSpeed = 3.5; 
+    let gameSpeed = baseSpeed; 
+    let score = 0;
+    let gameOver = false;
+    let obstacles = [];
+    let framesUntilNextObstacle = 100; // qnt tempo pro proximo objeto aparecer na tela
+
+    //aqui fica o pato :3
+    let duck = {
+        x: 50,
+        y: 350, 
+        width: 50,
+        height: 50,
+        dy: 0,
+        jumpForce: 12, //jumpforce e gravity define dificuldade 
+        gravity: 0.5,
+        grounded: false
+    };
+
+    const groundY = canvas.height - duck.height; 
+
+    //teclado e afins
+    document.addEventListener("keydown", function(event) {
+        if ((event.code === "Space" || event.code === "ArrowUp") && duck.grounded) {
+            duck.dy = -duck.jumpForce;
+            duck.grounded = false;
+        }
+        if (gameOver && event.code === "Space") {
+            resetGame();
+        }
+    });
+
+    //função que cria o objetos obstacalo fdckkkkk
+    function spawnObstacle() { //aqui alterna entre pc e server famoso 0 e 1
+        let type = Math.random() > 0.5 ? serverImg : pcImg;
+        let obsWidth = 50;
+        let obsHeight = 50;
+
+        obstacles.push({
+            x: canvas.width,
+            y: canvas.height - obsHeight,
+            width: obsWidth,
+            height: obsHeight,
+            image: type
+        });
+    }
+
+    //reiniciar o jogo
+    function resetGame() {
+        duck.y = groundY;
+        duck.dy = 0;
+        obstacles = [];
+        score = 0;
+        gameSpeed = baseSpeed;
+        framesUntilNextObstacle = 100;
+        gameOver = false;
+        gameLoop();
+    }
+
+    //loop
+    function gameLoop() {
+        if (gameOver) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        gameSpeed += 0.0010; //velocidade aumentando
+
+        //colisao
+        duck.dy += duck.gravity;
+        duck.y += duck.dy;
+
+        //colisao cm chao
+        if (duck.y >= groundY) {
+            duck.y = groundY;
+            duck.grounded = true;
+            duck.dy = 0;
+        }
+
+        //desenha o pato com a png
+        ctx.drawImage(duckImg, duck.x, duck.y, duck.width, duck.height);
+
+        //timer aleatorio pra nascer os objetos
+        framesUntilNextObstacle--;
+        if (framesUntilNextObstacle <= 0) {
+            spawnObstacle();
+            //calcula o tempo do proximo objeto (mais rapido conforme a velocidade aumenta)
+            framesUntilNextObstacle = Math.floor((Math.random() * 60) + 100 - (gameSpeed * 2));
+            if (framesUntilNextObstacle < 50) framesUntilNextObstacle = 50; //limte de um objeto pra outro
+        }
+
+        //parte dos objetos 
+        for (let i = 0; i < obstacles.length; i++) {
+            let obs = obstacles[i];
+            
+            //movimenta o obstaculo baseado na velocidade dinamica
+            obs.x -= gameSpeed; 
+
+            //mesma coisa do pato e a png so q é o server e o pc
+            ctx.drawImage(obs.image, obs.x, obs.y, obs.width, obs.height);
+
+            //parte da hitbox
+            if (
+                duck.x < obs.x + obs.width - 20 &&
+                duck.x + duck.width - 20 > obs.x &&
+                duck.y < obs.y + obs.height - 20 &&
+                duck.y + duck.height - 20 > obs.y
+            ) {
+                gameOver = true;
+            }
+        }
+
+        if (obstacles.length > 0 && obstacles[0].x < -50) {
+            obstacles.shift();
+            score += 10;
+        }
+
+        //placar
+        ctx.fillStyle = "#333";
+        ctx.font = "bold 20px 'Segoe UI'";
+        ctx.fillText("Score: " + score, 20, 35);
+
+        //fim de jogo
+        if (gameOver) {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = "white";
+            ctx.font = "bold 40px 'Segoe UI'";
+            ctx.fillText("Fim de Jogo :(", canvas.width / 2 - 120, canvas.height / 2 - 20);
+            
+            ctx.font = "20px 'Segoe UI'";
+            ctx.fillText("Pressione ESPAÇO para reiniciar", canvas.width / 2 - 155, canvas.height / 2 + 20);
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    duckImg.onload = function() {
+        gameLoop(); //so começa o loop do jogo qnd todas as imagens foram baixadas pra tela
+    };
+    
+    //fallback caso alguma imagem demore mt pra carregar assim o window.onload roda mesmo assim
+    window.onload = function() {
+        if (!gameOver && obstacles.length === 0 && score === 0) {
+        }
+    };
+
+</script>
+</body>
+</html>
